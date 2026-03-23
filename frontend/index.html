@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotify SASRec Player</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>Spotify <span>SASRec</span></h1>
+      <div class="auth-row">
+        <a class="btn primary" href="/auth/login">Connect Spotify</a>
+        <button type="button" class="btn ghost" id="btn-status">Check auth</button>
+        <span id="auth-label" class="pill">Not connected</span>
+      </div>
+    </header>
+
+    <section class="now-playing card">
+      <div class="np-art" id="np-image"></div>
+      <div class="np-info">
+        <p class="np-label">Now playing</p>
+        <h2 id="np-title">—</h2>
+        <p id="np-artist" class="muted">—</p>
+        <div class="progress-wrap">
+          <div class="progress-bar" id="np-progress"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls card">
+      <div class="mode-toggle">
+        <button type="button" class="btn toggle active" data-mode="shuffle">Shuffle</button>
+        <button type="button" class="btn toggle" data-mode="smart_shuffle">Smart Shuffle</button>
+      </div>
+      <div class="playback-btns">
+        <button type="button" class="btn icon" id="btn-prev" title="Previous">⏮</button>
+        <button type="button" class="btn icon primary lg" id="btn-play" title="Play">▶</button>
+        <button type="button" class="btn icon" id="btn-pause" title="Pause">⏸</button>
+        <button type="button" class="btn icon" id="btn-next" title="Next">⏭</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn secondary" id="btn-sync">Sync library</button>
+        <button type="button" class="btn secondary" id="btn-train">Train model (LoRA)</button>
+        <button type="button" class="btn secondary" id="btn-eval">Evaluate metrics</button>
+        <button type="button" class="btn ghost" id="btn-recs">Get recommendations</button>
+        <button type="button" class="btn ghost" id="btn-reset-session">Reset session</button>
+      </div>
+      <p id="status-msg" class="muted small"></p>
+    </section>
+
+    <section class="queue card">
+      <h3>Queue / recommendations</h3>
+      <ul id="queue-list"></ul>
+    </section>
+
+    <section class="metrics card" id="metrics-panel" hidden>
+      <h3>Last evaluation</h3>
+      <pre id="metrics-pre"></pre>
+    </section>
+  </div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
