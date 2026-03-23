@@ -1,38 +1,38 @@
 """Fetch liked songs, recently played, and artist metadata from Spotify."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Set
 
 from app.config import Settings
+from app.data import local_store
+from app.data.track_record import TrackRecord
 from app.spotify.artist_catalog import fetch_genres_for_artists
 from app.spotify.client import SpotifyDataClient
 
-
-@dataclass
-class TrackRecord:
-    track_id: str
-    name: str
-    artist_ids: List[str]
-    artist_names: List[str]
-    album_id: Optional[str]
-    album_name: Optional[str]
-    popularity: int
-    duration_ms: int
-    release_date: Optional[str]
-    genres: List[str] = field(default_factory=list)
-    played_at: Optional[datetime] = None
+__all__ = ["TrackRecord", "collect_user_data"]
 
 
 def collect_user_data(
     client: SpotifyDataClient,
     settings: Settings,
+    *,
+    force_refresh: bool = False,
 ) -> tuple[List[TrackRecord], List[TrackRecord]]:
     """
     Returns (liked_tracks, recently_played_tracks).
     Recently played may overlap with liked; preprocessor merges sequences.
+
+    When ``force_refresh`` is False, returns a cached snapshot if it exists and is
+    within ``library_cache_ttl_seconds`` (no Spotify list/history calls).
     """
+    if not force_refresh:
+        snap = local_store.load_library_snapshot(settings)
+        if snap is not None:
+            liked, recent, saved_at = snap
+            if local_store.library_snapshot_fresh(settings, saved_at) and (liked or recent):
+                return liked, recent
+
     liked: List[TrackRecord] = []
     offset = 0
     page = 50
@@ -76,6 +76,7 @@ def collect_user_data(
             g.update(genres_by_artist.get(aid, []))
         t.genres = sorted(g)
 
+    local_store.save_library_snapshot(settings, liked, recent)
     return liked, recent
 
 

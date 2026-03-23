@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     # If true, never call GET /artists (avoids log spam and rate limits when Spotify returns 403 for your app)
     skip_artist_genre_fetch: bool = False
 
+    # Local cache for library / genres / discovery pool (fewer Web API calls; see Spotify rate limits docs)
+    spotify_cache_dir: Path = Path("./.spotify_cache")
+    library_cache_ttl_seconds: int = 3600
+    discovery_pool_cache_ttl_seconds: int = 21_600
+
 
 def get_settings() -> Settings:
     return Settings()

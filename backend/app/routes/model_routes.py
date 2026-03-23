@@ -4,9 +4,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import torch
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.config import Settings, get_settings
+from app.data import local_store
 from app.data.collector import collect_user_data
 from app.data.preprocessor import Preprocessor
 from app.evaluation.metrics import evaluate_sequence_batch
@@ -24,11 +25,18 @@ router = APIRouter(prefix="/model", tags=["model"])
 def train_model(
     client: SpotifyDataClient = Depends(get_spotify_client),
     settings: Settings = Depends(get_settings),
+    refresh_library: bool = Query(
+        False,
+        description="If true, refetch liked + recent from Spotify (and invalidate discovery pool cache). "
+        "If false, reuse a fresh on-disk snapshot when within library_cache_ttl_seconds.",
+    ),
 ) -> dict:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     app_state.device = device
 
-    liked, recent = collect_user_data(client, settings)
+    if refresh_library:
+        local_store.invalidate_discovery_pool_cache(settings)
+    liked, recent = collect_user_data(client, settings, force_refresh=refresh_library)
     app_state.liked_tracks = liked
     app_state.recent_tracks = recent
 

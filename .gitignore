@@ -40,6 +40,10 @@ htmlcov/
 # Spotify / Spotipy token cache (OAuth)
 .cache
 
+# Local API response cache (library snapshot, artist genres, discovery pool)
+.spotify_cache/
+**/.spotify_cache/
+
 # Model checkpoints (large binaries)
 backend/checkpoints/
 *.pt

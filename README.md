@@ -22,6 +22,27 @@ Some Spotify apps (especially newer/restricted ones) return **403** on `GET /art
 
 To **never** call `GET /artists`, set in `backend/.env`: `SKIP_ARTIST_GENRE_FETCH=1` (or `skip_artist_genre_fetch=true`).
 
+### Caching & rate limits
+
+Spotify applies a **rolling rate limit** per app; on **429** responses the API may send a **`Retry-After`** header (seconds to wait). See [Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits).
+
+This project:
+
+- **Retries** 429 / 5xx with **Retry-After** when present, then exponential backoff (`app/spotify/rate_limiter.py`).
+- **Persists** data under `backend/.spotify_cache/` (gitignored) to avoid repeat calls:
+  - **`library_snapshot.json`** — last liked + recently played (refreshed on each `POST /data/sync?refresh=true` or when train refetches).
+  - **`artist_genres.json`** — artist id → genres; `GET /artists` only runs for **uncached** ids (403 app-wide is cached as empty so sync doesn’t retry forever).
+  - **`discovery_pool.json`** — smart-shuffle candidate pool, keyed to a hash of your liked track ids + TTL.
+
+**Query parameters**
+
+| Call | Parameter | Default | Meaning |
+|------|-----------|---------|---------|
+| `POST /data/sync` | `refresh` | `true` | `true` = Spotify library fetch + invalidate discovery cache. `false` = reload last snapshot from disk only (no library API). |
+| `POST /model/train` | `refresh_library` | `false` | `false` = reuse library snapshot if still **fresh** (`library_cache_ttl_seconds`, default 1h). `true` = refetch from Spotify (like sync). |
+
+Env tuning (optional): `SPOTIFY_CACHE_DIR`, `LIBRARY_CACHE_TTL_SECONDS`, `DISCOVERY_POOL_CACHE_TTL_SECONDS` (see `app/config.py`).
+
 ## API overview
 
 | Method | Path | Description |
@@ -29,8 +50,8 @@ To **never** call `GET /artists`, set in `backend/.env`: `SKIP_ARTIST_GENRE_FETC
 | GET | `/auth/login` | Start OAuth |
 | GET | `/auth/callback` | OAuth callback |
 | GET | `/auth/status` | Auth check |
-| POST | `/data/sync` | Fetch liked + recent, fit preprocessor |
-| POST | `/model/train` | Collect data, fit preprocessor, train SASRec+LoRA |
+| POST | `/data/sync` | Fetch liked + recent (or `?refresh=false` disk snapshot), fit preprocessor |
+| POST | `/model/train` | Train SASRec+LoRA (`?refresh_library=true` to refetch Spotify first) |
 | POST | `/model/evaluate` | NDCG@10, Hit Rate@10, diversity |
 | GET | `/recommend/shuffle` | Random from liked (session dedup) |
 | GET | `/recommend/smart-shuffle` | 2 liked + 1 discovery per batch |

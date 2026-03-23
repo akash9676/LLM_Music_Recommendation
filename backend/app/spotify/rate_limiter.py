@@ -1,4 +1,8 @@
-"""Exponential backoff for Spotify API rate limits."""
+"""
+Spotify Web API rate limits (rolling window + 429 + Retry-After header).
+
+https://developer.spotify.com/documentation/web-api/concepts/rate-limits
+"""
 import functools
 import logging
 import time
@@ -26,8 +30,24 @@ def _is_rate_limit_or_server_error(exc: BaseException) -> bool:
     return False
 
 
+def _sleep_retry_after(exc: SpotifyException) -> None:
+    """Honor Spotify's Retry-After (seconds) before tenacity's next attempt."""
+    if exc.http_status != 429 or not exc.headers:
+        return
+    raw = exc.headers.get("Retry-After") or exc.headers.get("retry-after")
+    if raw is None:
+        return
+    try:
+        wait_s = float(raw)
+    except (ValueError, TypeError):
+        return
+    wait_s = max(0.0, min(wait_s, 600.0))
+    logger.info("Spotify 429: sleeping Retry-After=%s s before retry", wait_s)
+    time.sleep(wait_s)
+
+
 def spotify_retry(func: F) -> F:
-    """Retry on 429 / 5xx with exponential backoff (1s .. 60s)."""
+    """Retry on 429 / 5xx: wait Retry-After when present, else exponential backoff (1s .. 60s)."""
 
     @retry(
         retry=retry_if_exception(_is_rate_limit_or_server_error),
@@ -45,13 +65,7 @@ def spotify_retry(func: F) -> F:
         try:
             return func(*args, **kwargs)
         except SpotifyException as e:
-            if e.http_status == 429 and e.headers and "Retry-After" in e.headers:
-                try:
-                    wait_s = float(e.headers["Retry-After"])
-                    logger.info("Respecting Retry-After: %s s", wait_s)
-                    time.sleep(min(wait_s, 60.0))
-                except (ValueError, TypeError):
-                    pass
+            _sleep_retry_after(e)
             raise
 
     return wrapper  # type: ignore[return-value]

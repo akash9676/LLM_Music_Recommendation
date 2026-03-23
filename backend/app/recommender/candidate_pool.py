@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Dict, List, Set
 
 from app.config import Settings
+from app.data import local_store
 from app.data.collector import TrackRecord
 from app.spotify.artist_catalog import fetch_genres_for_artists
 from app.spotify.client import SpotifyDataClient
@@ -15,8 +16,15 @@ def build_discovery_pool(
     liked: List[TrackRecord],
     liked_ids: Set[str],
     target_size: int = 400,
+    *,
+    force_refresh: bool = False,
 ) -> List[TrackRecord]:
     """Collect candidate tracks not in liked_ids using genre queries and artist top tracks."""
+    if not force_refresh:
+        cached = local_store.try_load_discovery_pool(settings, liked_ids)
+        if cached is not None:
+            return cached
+
     seen: Set[str] = set(liked_ids)
     out: List[TrackRecord] = []
     genre_counts: Dict[str, int] = {}
@@ -116,6 +124,7 @@ def build_discovery_pool(
                 break
 
     _hydrate_genres(settings, client, out)
+    local_store.save_discovery_pool(settings, liked_ids, out)
     return out
 
 
